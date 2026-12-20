@@ -128,13 +128,116 @@ export class CreateProductDto {
   isBestseller?: boolean;
 }
 
-export class UpdateProductDto extends PartialType(CreateProductDto) {
+export class UpdateProductDto {
+  @ApiPropertyOptional({ example: 'Twirling Rose Lamp' })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  name?: string;
+
+  @ApiPropertyOptional({ example: 'twirling-rose-lamp' })
+  @IsOptional()
+  @Matches(/^[a-z0-9-]+$/)
+  slug?: string;
+
+  @ApiPropertyOptional({ example: 'YSS-TRL-013' })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  sku?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  shortDescription?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MinLength(10)
+  description?: string;
+
+  @ApiPropertyOptional({ example: 1299 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(1)
+  price?: number;
+
+  @ApiPropertyOptional({ example: 1799 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(1)
+  compareAtPrice?: number;
+
+  @ApiPropertyOptional({ example: 650 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  costPrice?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   stock?: number;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  categoryIds?: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tags?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  weightGrams?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  dimensions?: Record<string, unknown>;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  seoTitle?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  seoDescription?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  seoKeywords?: string[];
+
+  @ApiPropertyOptional({ enum: ProductStatusDto })
+  @IsOptional()
+  @IsEnum(ProductStatusDto)
+  status?: ProductStatusDto;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isFeatured?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isBestseller?: boolean;
 }
 
 export class ProductQueryDto extends PaginationDto {
