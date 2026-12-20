@@ -60,5 +60,14 @@ export async function createUnifiedBackend() {
 
   await app.init();
 
+  expressApp.get('/', (_req, res) => {
+    res.status(200).json({
+      status: 'ok',
+      service: 'YourSecretSantaAPI',
+      health: `/${apiPrefix}/health`,
+      docs: '/api/docs',
+    });
+  });
+
   return { app, expressApp, apiPrefix };
 }
