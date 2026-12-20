@@ -214,7 +214,7 @@ export class ProductsService {
       throw new NotFoundException('Product not found');
     }
 
-    return this.prisma.product.update({
+    const updated = await this.prisma.product.update({
       where: { id },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -240,6 +240,20 @@ export class ProductsService {
           : {}),
       },
     });
+
+    if (dto.stock !== undefined) {
+      await this.prisma.inventory.upsert({
+        where: { productId: id },
+        update: { quantityAvailable: dto.stock },
+        create: {
+          productId: id,
+          quantityAvailable: dto.stock,
+          quantityReserved: 0,
+        },
+      });
+    }
+
+    return updated;
   }
 
   async softDelete(id: string) {

@@ -128,7 +128,14 @@ export class CreateProductDto {
   isBestseller?: boolean;
 }
 
-export class UpdateProductDto extends PartialType(CreateProductDto) {}
+export class UpdateProductDto extends PartialType(CreateProductDto) {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  stock?: number;
+}
 
 export class ProductQueryDto extends PaginationDto {
   @ApiPropertyOptional()
