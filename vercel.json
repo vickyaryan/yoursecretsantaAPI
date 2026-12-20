@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
+  "buildCommand": "npm run db:generate && npm run build && npm run build:vercel",
   "rewrites": [
     {
       "source": "/(.*)",
@@ -9,7 +10,7 @@
   ],
   "functions": {
     "api/index.mjs": {
-      "includeFiles": "dist/**,node_modules/.prisma/**,node_modules/@prisma/**,prisma/**",
+      "includeFiles": "api/_bundle.mjs,node_modules/.prisma/**,node_modules/@prisma/**,prisma/**",
       "maxDuration": 30
     }
   }
