@@ -83,12 +83,9 @@ export class CheckoutService {
     }
 
     if (dto.paymentMethod === 'COD') {
-      const codSetting = await this.prisma.siteSetting.findUnique({
-        where: { key: 'cod_enabled' },
-      });
-      if (codSetting?.value === 'false') {
-        throw new BadRequestException('Cash on Delivery is currently disabled');
-      }
+      throw new BadRequestException(
+        'Cash on Delivery is currently disabled. Please pay online.',
+      );
     }
 
     const productIds = [...new Set(dto.items.map((i) => i.productId))];
