@@ -305,7 +305,7 @@ export class AuthService {
     return { verified: true };
   }
 
-  async forgotPassword(dto: ForgotPasswordDto, requestOrigin?: string) {
+  async forgotPassword(dto: ForgotPasswordDto, _requestOrigin?: string) {
     const email = dto.email.toLowerCase().trim();
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) {
@@ -314,40 +314,29 @@ export class AuthService {
       );
     }
 
-    const rawToken = crypto.randomBytes(32).toString('hex');
+    const resetCode = crypto.randomInt(100000, 1000000).toString();
     await this.prisma.user.update({
       where: { id: user.id },
       data: {
-        passwordResetToken: this.hashToken(rawToken),
+        passwordResetToken: this.hashToken(resetCode),
         passwordResetExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
       },
     });
 
-    const validOrigin =
-      requestOrigin && /^https?:\/\/[^/]+$/i.test(requestOrigin)
-        ? requestOrigin
-        : null;
-    const siteUrl = (
-      validOrigin ||
-      process.env.NEXT_PUBLIC_SITE_URL ||
-      'https://paidaqhua.com'
-    ).replace(/\/+$/, '');
-    const resetLink = `${siteUrl}/reset-password?token=${rawToken}&email=${encodeURIComponent(email)}`;
-
     const mailRes = await this.notifications.sendEmailNow({
       userId: user.id,
       to: email,
-      subject: 'YourSecretSanta Password Reset Request',
-      text: `Hello ${user.name},\n\nWe received a request to reset the password for your account (${email}).\n\nOpen this link within 30 minutes to choose a new password:\n${resetLink}\n\nIf you did not make this request, you can safely ignore this message.\n\nWarm regards,\nYourSecretSanta Support`,
-      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;color:#2c2220;line-height:1.6;max-width:560px;margin:0 auto;padding:24px;"><h2 style="color:#6B1D2F;margin-bottom:12px;">Password Reset Request</h2><p>Hello ${user.name},</p><p>We received a request to reset the password for your account (${email}). This link is valid for 30 minutes.</p><p style="margin:24px 0;"><a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:#6B1D2F;color:#ffffff;border-radius:24px;text-decoration:none;font-weight:bold;">Set New Password</a></p><p style="font-size:13px;color:#666;">If you did not request a password change, you can safely ignore this email.</p><hr style="border:none;border-top:1px solid #e6dfd5;margin:24px 0;"/><p style="font-size:12px;color:#888;">YourSecretSanta &bull; support@yoursecretsanta.in</p></body></html>`,
+      subject: 'YourSecretSanta Verification Code',
+      text: `Hello ${user.name},\n\nYour password reset verification code is: ${resetCode}\n\nThis code is valid for 30 minutes. Enter it on the Forgot Password page to set a new password.\n\nWarm regards,\nYourSecretSanta Support`,
+      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;color:#2c2220;line-height:1.6;max-width:520px;margin:0 auto;padding:24px;"><h2 style="color:#6B1D2F;margin-bottom:12px;">YourSecretSanta Verification Code</h2><p>Hello ${user.name},</p><p>Use the verification code below within 30 minutes to set a new password for your account:</p><div style="margin:24px 0;padding:16px 24px;background:#f8f5f0;border:1px solid #e6dfd5;border-radius:12px;text-align:center;font-size:28px;font-weight:bold;letter-spacing:6px;color:#6B1D2F;">${resetCode}</div><p style="font-size:13px;color:#666;">If you did not request this, you can safely ignore this message.</p><hr style="border:none;border-top:1px solid #e6dfd5;margin:24px 0;"/><p style="font-size:12px;color:#888;">YourSecretSanta Support</p></body></html>`,
     });
 
     return {
       sent: true,
       emailDelivered: mailRes.delivered,
       message: mailRes.delivered
-        ? 'Password reset link has been sent to your email.'
-        : `Password reset link generated, but email failed: ${mailRes.reason || 'Unknown SMTP error'}`,
+        ? 'Verification code has been sent to your email.'
+        : `Verification code generated, but email failed: ${mailRes.reason || 'Unknown SMTP error'}`,
     };
   }
 

@@ -68,7 +68,7 @@ export class NotificationsService {
     const port = Number(process.env.SMTP_PORT || 587);
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS;
-    const from = process.env.EMAIL_FROM || user || 'noreply@paidaqhua.com';
+    const from = process.env.EMAIL_FROM || user || 'support@yoursecretsanta.in';
 
     let delivered = false;
     let reason: string | undefined;
@@ -81,6 +81,7 @@ export class NotificationsService {
             host,
             port: tryPort,
             secure: tryPort === 465,
+            name: 'yoursecretsanta.in',
             auth: { user, pass },
             tls: { rejectUnauthorized: false },
             connectionTimeout: 8000,
