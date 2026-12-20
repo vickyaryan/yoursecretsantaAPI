@@ -82,12 +82,6 @@ export class CheckoutService {
       if (existing) return existing;
     }
 
-    if (dto.paymentMethod === 'COD') {
-      throw new BadRequestException(
-        'Cash on Delivery is currently disabled. Please pay online.',
-      );
-    }
-
     const productIds = [...new Set(dto.items.map((i) => i.productId))];
     const products = await this.prisma.product.findMany({
       where: { id: { in: productIds }, AND: [NOT_DELETED], status: 'ACTIVE' },
@@ -194,6 +188,9 @@ export class CheckoutService {
       }
     }
 
+    const payableNow =
+      dto.paymentMethod === 'COD' ? Math.min(49, totalAmount) : totalAmount;
+
     const order = await this.prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
@@ -210,7 +207,7 @@ export class CheckoutService {
           taxAmount: 0,
           totalAmount,
           couponCode,
-          status: dto.paymentMethod === 'COD' ? 'CONFIRMED' : 'PENDING',
+          status: 'PENDING',
           paymentMethod: dto.paymentMethod,
           notes: dto.notes || null,
           items: { create: orderItems },
@@ -218,7 +215,7 @@ export class CheckoutService {
             create: {
               method: dto.paymentMethod,
               status: 'PENDING',
-              amount: totalAmount,
+              amount: payableNow,
               currency: 'INR',
             },
           },
@@ -233,14 +230,6 @@ export class CheckoutService {
           item.quantity,
           created.id,
         );
-        if (dto.paymentMethod === 'COD') {
-          await this.inventoryService.commitReservedStock(
-            tx,
-            item.productId,
-            item.quantity,
-            created.id,
-          );
-        }
       }
 
       if (couponId && userId) {

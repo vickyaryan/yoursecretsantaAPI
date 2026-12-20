@@ -312,12 +312,19 @@ export class PaymentsService {
       }
     });
 
+    const isCodAdvance = payment.order.paymentMethod === 'COD';
+    const remainingCod = Math.max(
+      0,
+      Number(payment.order.totalAmount) - Number(payment.amount),
+    );
     await this.notifications
       .sendEmailNow({
         userId: payment.order.userId || undefined,
         to: payment.order.customerEmail,
-        subject: `Payment Confirmed — ${payment.order.orderNumber}`,
-        text: `Hi ${payment.order.customerName},\n\nWe received your online payment of ₹${payment.order.totalAmount} for order ${payment.order.orderNumber}. Your order is confirmed!\n\nWarm regards,\nYourSecretSanta`,
+        subject: `Order Confirmed — ${payment.order.orderNumber}`,
+        text: isCodAdvance
+          ? `Hi ${payment.order.customerName},\n\nWe received your ₹${payment.amount} COD advance payment for order ${payment.order.orderNumber}. Your order is confirmed!\n\nRemaining payable on delivery: ₹${remainingCod}\nTotal Order Value: ₹${payment.order.totalAmount}\n\nWarm regards,\nYourSecretSanta`
+          : `Hi ${payment.order.customerName},\n\nWe received your online payment of ₹${payment.order.totalAmount} for order ${payment.order.orderNumber}. Your order is confirmed!\n\nWarm regards,\nYourSecretSanta`,
       })
       .catch(() => {});
 
@@ -330,9 +337,18 @@ export class PaymentsService {
       include: { payments: true },
     });
     if (!order) throw new NotFoundException('Order not found');
-    if (order.paymentMethod !== 'CASHFREE' && order.paymentMethod !== 'RAZORPAY') {
-      throw new BadRequestException('Order is not configured for online payment');
+    if (
+      order.paymentMethod !== 'CASHFREE' &&
+      order.paymentMethod !== 'RAZORPAY' &&
+      order.paymentMethod !== 'COD'
+    ) {
+      throw new BadRequestException('Order is not configured for Cashfree payment');
     }
+
+    const payableNow =
+      order.paymentMethod === 'COD'
+        ? Math.min(49, Number(order.totalAmount))
+        : Number(order.totalAmount);
 
     const { appId, secretKey, environment, baseUrl } = this.getCashfreeConfig();
     const siteUrl = (
@@ -351,7 +367,7 @@ export class PaymentsService {
       },
       body: JSON.stringify({
         order_id: order.orderNumber,
-        order_amount: Number(Number(order.totalAmount).toFixed(2)),
+        order_amount: Number(payableNow.toFixed(2)),
         order_currency: 'INR',
         customer_details: {
           customer_id: (order.userId || order.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 45),
@@ -388,7 +404,7 @@ export class PaymentsService {
       cashfreeOrderId: data.order_id || order.orderNumber,
       cfOrderId: data.cf_order_id ? String(data.cf_order_id) : undefined,
       paymentSessionId: data.payment_session_id,
-      amount: Number(order.totalAmount),
+      amount: payableNow,
       currency: 'INR',
       environment,
     };
