@@ -1,4 +1,4 @@
-import { createUnifiedBackend } from '../dist/unified.js';
+import { createUnifiedBackend } from '../dist/vercel.mjs';
 
 let cachedHandler = null;
 let initPromise = null;

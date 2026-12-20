@@ -10,8 +10,9 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "postinstall": "npm run db:generate && npm run build",
+    "postinstall": "npm run db:generate && npm run build && npm run build:vercel",
     "build": "nest build",
+    "build:vercel": "esbuild dist/unified.js --bundle --platform=node --format=esm --outfile=dist/vercel.mjs --banner:js=\"import { createRequire as __cr } from 'node:module'; import { fileURLToPath as __fup } from 'node:url'; import { dirname as __dn } from 'node:path'; const require = __cr(import.meta.url); const __filename = __fup(import.meta.url); const __dirname = __dn(__filename);\" --external:@prisma/client --external:.prisma/client --external:argon2 --external:swagger-ui-express --external:pino-pretty --external:@nestjs/microservices --external:@nestjs/websockets --external:class-transformer/storage --external:kafkajs --external:mqtt --external:nats --external:amqplib --external:amqp-connection-manager --external:@grpc/grpc-js --external:@grpc/proto-loader --external:redis --external:ioredis --external:bullmq --external:@fastify/static --external:@fastify/view",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "node dist/main.js",
