@@ -88,6 +88,11 @@ export class CheckoutDto {
   @IsEnum(['RAZORPAY', 'CASHFREE', 'COD'])
   paymentMethod: 'RAZORPAY' | 'CASHFREE' | 'COD';
 
+  @ApiPropertyOptional({ enum: ['STANDARD', 'QUICK'], default: 'STANDARD' })
+  @IsOptional()
+  @IsEnum(['STANDARD', 'QUICK'])
+  shippingMethod?: 'STANDARD' | 'QUICK';
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

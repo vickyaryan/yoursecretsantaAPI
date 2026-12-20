@@ -154,7 +154,7 @@ export class CheckoutService {
     }
 
     const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-    const shippingCost = this.shippingService.calculateShippingCost(discountedSubtotal);
+    const shippingCost = dto.shippingMethod === 'QUICK' ? 49 : 0;
     const totalAmount = discountedSubtotal + shippingCost;
     const orderNumber = this.generateOrderNumber();
 
@@ -209,7 +209,10 @@ export class CheckoutService {
           couponCode,
           status: 'PENDING',
           paymentMethod: dto.paymentMethod,
-          notes: dto.notes || null,
+          notes:
+            dto.shippingMethod === 'QUICK'
+              ? `[Quick 1-Day Delivery]${dto.notes ? ` ${dto.notes}` : ''}`
+              : dto.notes || null,
           items: { create: orderItems },
           payments: {
             create: {
