@@ -248,6 +248,244 @@ export class PaymentsService {
     return { received: true };
   }
 
+  private getCashfreeConfig() {
+    const appId =
+      this.config.get<string>('cashfree.appId') || process.env.CASHFREE_APP_ID || '';
+    const secretKey =
+      this.config.get<string>('cashfree.secretKey') ||
+      process.env.CASHFREE_SECRET_KEY ||
+      '';
+    const env = (
+      this.config.get<string>('cashfree.env') ||
+      process.env.CASHFREE_ENV ||
+      'PRODUCTION'
+    ).toUpperCase();
+    if (!appId || !secretKey) {
+      throw new ServiceUnavailableException('Cashfree credentials are not configured');
+    }
+    const baseUrl =
+      env === 'SANDBOX' || env === 'TEST'
+        ? 'https://sandbox.cashfree.com/pg'
+        : 'https://api.cashfree.com/pg';
+    return {
+      appId,
+      secretKey,
+      environment: env === 'SANDBOX' || env === 'TEST' ? 'sandbox' : 'production',
+      baseUrl,
+    };
+  }
+
+  private async markPaymentCaptured(
+    paymentId: string,
+    gatewayPaymentId: string,
+    gatewaySignature?: string,
+  ) {
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+      include: { order: { include: { items: true } } },
+    });
+    if (!payment) throw new NotFoundException('Payment record not found');
+    if (payment.status === 'CAPTURED') {
+      return { verified: true, orderNumber: payment.order.orderNumber };
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: 'CAPTURED',
+          razorpayPaymentId: gatewayPaymentId,
+          ...(gatewaySignature ? { razorpaySignature: gatewaySignature } : {}),
+        },
+      });
+      await tx.order.update({
+        where: { id: payment.orderId },
+        data: { status: 'CONFIRMED' },
+      });
+      for (const item of payment.order.items) {
+        await this.inventoryService.commitReservedStock(
+          tx,
+          item.productId,
+          item.quantity,
+          payment.orderId,
+        );
+      }
+    });
+
+    await this.notifications
+      .sendEmailNow({
+        userId: payment.order.userId || undefined,
+        to: payment.order.customerEmail,
+        subject: `Payment Confirmed — ${payment.order.orderNumber}`,
+        text: `Hi ${payment.order.customerName},\n\nWe received your online payment of ₹${payment.order.totalAmount} for order ${payment.order.orderNumber}. Your order is confirmed!\n\nWarm regards,\nYourSecretSanta`,
+      })
+      .catch(() => {});
+
+    return { verified: true, orderNumber: payment.order.orderNumber };
+  }
+
+  async createCashfreeOrder(orderId: string, returnUrl?: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { payments: true },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.paymentMethod !== 'CASHFREE' && order.paymentMethod !== 'RAZORPAY') {
+      throw new BadRequestException('Order is not configured for online payment');
+    }
+
+    const { appId, secretKey, environment, baseUrl } = this.getCashfreeConfig();
+    const siteUrl = (
+      process.env.NEXT_PUBLIC_SITE_URL || 'https://yoursecretsanta1.vercel.app'
+    ).replace(/\/+$/, '');
+    const digits = (order.customerPhone || '').replace(/\D/g, '');
+    const phone = digits.length >= 10 ? digits.slice(-10) : '9999999999';
+
+    const res = await fetch(`${baseUrl}/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-version': '2023-08-01',
+        'x-client-id': appId,
+        'x-client-secret': secretKey,
+      },
+      body: JSON.stringify({
+        order_id: order.orderNumber,
+        order_amount: Number(Number(order.totalAmount).toFixed(2)),
+        order_currency: 'INR',
+        customer_details: {
+          customer_id: (order.userId || order.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 45),
+          customer_name: order.customerName || 'Customer',
+          customer_email: order.customerEmail,
+          customer_phone: phone,
+        },
+        order_meta: {
+          return_url:
+            returnUrl ||
+            `${siteUrl}/checkout?cf_order_id=${encodeURIComponent(order.id)}&order_no=${encodeURIComponent(order.orderNumber)}`,
+        },
+      }),
+    });
+
+    const data = (await res.json()) as {
+      cf_order_id?: string | number;
+      order_id?: string;
+      payment_session_id?: string;
+      message?: string;
+    };
+    if (!res.ok || !data.payment_session_id) {
+      throw new BadRequestException(data.message || 'Failed to initialize Cashfree order');
+    }
+
+    await this.prisma.payment.updateMany({
+      where: { orderId: order.id },
+      data: { razorpayOrderId: String(data.order_id || order.orderNumber) },
+    });
+
+    return {
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      cashfreeOrderId: data.order_id || order.orderNumber,
+      cfOrderId: data.cf_order_id ? String(data.cf_order_id) : undefined,
+      paymentSessionId: data.payment_session_id,
+      amount: Number(order.totalAmount),
+      currency: 'INR',
+      environment,
+    };
+  }
+
+  async verifyCashfreePayment(orderId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { payments: true },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    const payment = order.payments[0];
+    if (!payment) throw new NotFoundException('Payment record not found');
+    if (payment.status === 'CAPTURED') {
+      return { verified: true, orderNumber: order.orderNumber };
+    }
+
+    const { appId, secretKey, baseUrl } = this.getCashfreeConfig();
+    const res = await fetch(
+      `${baseUrl}/orders/${encodeURIComponent(order.orderNumber)}/payments`,
+      {
+        headers: {
+          'x-api-version': '2023-08-01',
+          'x-client-id': appId,
+          'x-client-secret': secretKey,
+        },
+      },
+    );
+    const payments = (await res.json()) as Array<{
+      cf_payment_id?: string | number;
+      payment_status?: string;
+      payment_message?: string;
+    }>;
+    if (!res.ok || !Array.isArray(payments)) {
+      throw new BadRequestException('Unable to verify Cashfree payment status');
+    }
+
+    const successTx = payments.find((p) => p.payment_status === 'SUCCESS');
+    if (!successTx) {
+      const latest = payments[0];
+      throw new BadRequestException(
+        latest?.payment_message || 'Payment not completed yet',
+      );
+    }
+
+    return this.markPaymentCaptured(
+      payment.id,
+      String(successTx.cf_payment_id || order.orderNumber),
+    );
+  }
+
+  async handleCashfreeWebhook(
+    rawBody: Buffer,
+    signature: string,
+    timestamp: string,
+  ) {
+    const { secretKey } = this.getCashfreeConfig();
+    const expected = crypto
+      .createHmac('sha256', secretKey)
+      .update(`${timestamp || ''}${rawBody.toString('utf8')}`)
+      .digest('base64');
+
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const receivedBuf = Buffer.from(signature || '', 'utf8');
+    if (
+      expectedBuf.length !== receivedBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, receivedBuf)
+    ) {
+      throw new BadRequestException('Invalid Cashfree webhook signature');
+    }
+
+    const payload = JSON.parse(rawBody.toString('utf8')) as {
+      type?: string;
+      data?: {
+        order?: { order_id?: string };
+        payment?: { cf_payment_id?: string | number; payment_status?: string };
+      };
+    };
+
+    const orderNo = payload.data?.order?.order_id;
+    const status = payload.data?.payment?.payment_status;
+    if (orderNo && status === 'SUCCESS') {
+      const order = await this.prisma.order.findUnique({
+        where: { orderNumber: orderNo },
+        include: { payments: true },
+      });
+      if (order?.payments[0]) {
+        await this.markPaymentCaptured(
+          order.payments[0].id,
+          String(payload.data?.payment?.cf_payment_id || orderNo),
+        );
+      }
+    }
+
+    return { received: true };
+  }
+
   async findById(id: string) {
     const payment = await this.prisma.payment.findUnique({
       where: { id },

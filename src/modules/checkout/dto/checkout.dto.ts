@@ -84,9 +84,9 @@ export class CheckoutDto {
   @Type(() => CheckoutItemDto)
   items: CheckoutItemDto[];
 
-  @ApiProperty({ enum: ['RAZORPAY', 'COD'] })
-  @IsEnum(['RAZORPAY', 'COD'])
-  paymentMethod: 'RAZORPAY' | 'COD';
+  @ApiProperty({ enum: ['RAZORPAY', 'CASHFREE', 'COD'] })
+  @IsEnum(['RAZORPAY', 'CASHFREE', 'COD'])
+  paymentMethod: 'RAZORPAY' | 'CASHFREE' | 'COD';
 
   @ApiPropertyOptional()
   @IsOptional()

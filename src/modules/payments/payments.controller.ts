@@ -9,10 +9,27 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsString, IsUUID } from 'class-validator';
+import { IsOptional, IsString, IsUUID } from 'class-validator';
 import type { Request } from 'express';
 import { Public, Roles } from '../../common/decorators/auth.decorators.js';
 import { PaymentsService } from './payments.service.js';
+
+class CreateCashfreeOrderDto {
+  @ApiProperty()
+  @IsUUID('4')
+  orderId: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  returnUrl?: string;
+}
+
+class VerifyCashfreeDto {
+  @ApiProperty()
+  @IsUUID('4')
+  orderId: string;
+}
 
 class CreateRazorpayOrderDto {
   @ApiProperty()
@@ -67,6 +84,32 @@ export class PaymentsController {
   ) {
     const raw = req.rawBody || Buffer.from(JSON.stringify(req.body));
     return this.paymentsService.handleWebhook(raw, signature, eventId);
+  }
+
+  @Public()
+  @Post('cashfree/create-order')
+  @ApiOperation({ summary: 'Create a server-side Cashfree payment order' })
+  createCashfreeOrder(@Body() dto: CreateCashfreeOrderDto) {
+    return this.paymentsService.createCashfreeOrder(dto.orderId, dto.returnUrl);
+  }
+
+  @Public()
+  @Post('cashfree/verify')
+  @ApiOperation({ summary: 'Verify Cashfree payment status server-side' })
+  verifyCashfree(@Body() dto: VerifyCashfreeDto) {
+    return this.paymentsService.verifyCashfreePayment(dto.orderId);
+  }
+
+  @Public()
+  @Post('cashfree/webhook')
+  @ApiOperation({ summary: 'Cashfree webhook handler' })
+  cashfreeWebhook(
+    @Req() req: Request & { rawBody?: Buffer },
+    @Headers('x-webhook-signature') signature: string,
+    @Headers('x-webhook-timestamp') timestamp: string,
+  ) {
+    const raw = req.rawBody || Buffer.from(JSON.stringify(req.body));
+    return this.paymentsService.handleCashfreeWebhook(raw, signature, timestamp);
   }
 
   @Get(':id')
