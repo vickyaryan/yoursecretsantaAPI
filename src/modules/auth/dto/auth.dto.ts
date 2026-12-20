@@ -60,7 +60,7 @@ export class ForgotPasswordDto {
 export class ResetPasswordDto {
   @ApiProperty()
   @IsString()
-  @MinLength(10)
+  @MinLength(6)
   token: string;
 
   @ApiProperty({ minLength: 8 })
