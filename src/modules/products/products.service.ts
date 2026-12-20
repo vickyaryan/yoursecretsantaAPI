@@ -247,6 +247,7 @@ export class ProductsService {
         update: { quantityAvailable: dto.stock },
         create: {
           productId: id,
+          sku: updated.sku,
           quantityAvailable: dto.stock,
           quantityReserved: 0,
         },
