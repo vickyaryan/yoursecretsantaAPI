@@ -46,17 +46,19 @@ export async function createUnifiedBackend() {
   app.useGlobalInterceptors(new ResponseInterceptor());
   app.enableShutdownHooks();
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('YourSecretSanta E-Commerce API')
-    .setDescription(
-      'Unified production REST API for YourSecretSanta luxury Indian gifting platform',
-    )
-    .setVersion('1.0.0')
-    .addBearerAuth()
-    .build();
+  if (process.env.VERCEL !== '1') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('YourSecretSanta E-Commerce API')
+      .setDescription(
+        'Unified production REST API for YourSecretSanta luxury Indian gifting platform',
+      )
+      .setVersion('1.0.0')
+      .addBearerAuth()
+      .build();
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   await app.init();
 
