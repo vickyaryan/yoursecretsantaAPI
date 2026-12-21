@@ -154,7 +154,8 @@ export class CheckoutService {
     }
 
     const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-    const shippingCost = dto.shippingMethod === 'QUICK' ? 49 : 0;
+    const shippingCost =
+      discountedSubtotal < 999 || dto.shippingMethod === 'QUICK' ? 49 : 0;
     const totalAmount = discountedSubtotal + shippingCost;
     const orderNumber = this.generateOrderNumber();
 
