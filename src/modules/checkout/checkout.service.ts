@@ -154,9 +154,8 @@ export class CheckoutService {
     }
 
     const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-    const shippingCost =
-      discountedSubtotal < 999 || dto.shippingMethod === 'QUICK' ? 49 : 0;
-    const totalAmount = discountedSubtotal + shippingCost;
+    const shippingCost = 0;
+    const totalAmount = discountedSubtotal;
     const orderNumber = this.generateOrderNumber();
 
     const normalizedEmail = dto.customerEmail.toLowerCase().trim();
@@ -190,7 +189,7 @@ export class CheckoutService {
     }
 
     const payableNow =
-      dto.paymentMethod === 'COD' ? Math.min(49, totalAmount) : totalAmount;
+      dto.paymentMethod === 'COD' ? Math.min(99, totalAmount) : totalAmount;
 
     const order = await this.prisma.$transaction(async (tx) => {
       const created = await tx.order.create({

@@ -347,7 +347,7 @@ export class PaymentsService {
 
     const payableNow =
       order.paymentMethod === 'COD'
-        ? Math.min(49, Number(order.totalAmount))
+        ? Math.min(99, Number(order.totalAmount))
         : Number(order.totalAmount);
 
     const { appId, secretKey, environment, baseUrl } = this.getCashfreeConfig();
